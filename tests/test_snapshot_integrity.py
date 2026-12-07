@@ -13,6 +13,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
 from snapshot_integrity import (
+    downgrade_unclear_verified_resources,
     snapshot_age_seconds,
     snapshot_is_fresh,
     validate_snapshot_pair,
@@ -118,6 +119,32 @@ class SnapshotIntegrityTests(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             validate_snapshot_pair(public, private)
+
+    def test_unclear_verified_row_is_downgraded_instead_of_blocking_refresh(self):
+        public, private = pair()
+        item = public["resources"][0]
+        item.update(
+            {
+                "title": "麻豆传媒 MD 至 MD",
+                "englishTitle": "麻豆传媒 MD 至 MD",
+                "library": False,
+                "impactTitle": "同时影响 1 个 qB / PT 任务",
+            }
+        )
+        item["_private"] = {"metadataVerified": True}
+
+        changed = downgrade_unclear_verified_resources(public["resources"])
+
+        self.assertEqual(changed, 1)
+        self.assertFalse(item["metadataVerified"])
+        self.assertTrue(item["protected"])
+        self.assertEqual(item["impactTitle"], "名称待核，暂不可清理")
+        self.assertFalse(item["_private"]["metadataVerified"])
+        item.pop("_private")
+        private["resources"]["res_a"]["metadataVerified"] = False
+        public["stats"]["metadataUnverifiedResources"] = 1
+        private["stats"]["metadataUnverifiedResources"] = 1
+        validate_snapshot_pair(public, private)
 
     def test_library_chinese_name_without_duplicate_english_name_is_valid(self):
         public, private = pair()

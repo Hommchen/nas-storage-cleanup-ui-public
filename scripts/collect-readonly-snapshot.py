@@ -24,7 +24,10 @@ try:
         resolve_media_names,
         sanitize_metadata_cache,
     )
-    from snapshot_integrity import validate_snapshot_pair
+    from snapshot_integrity import (
+        downgrade_unclear_verified_resources,
+        validate_snapshot_pair,
+    )
 except ModuleNotFoundError:
     from scripts.configuration import load_config
     from scripts.media_metadata import (
@@ -2988,6 +2991,14 @@ def main() -> int:
         raw_hr_missing_records,
         metadata_cache,
     )
+    downgraded_metadata = downgrade_unclear_verified_resources(
+        enriched_resources
+    )
+    if downgraded_metadata:
+        metadata_stats["metadataUnverifiedResources"] = (
+            int(metadata_stats.get("metadataUnverifiedResources") or 0)
+            + downgraded_metadata
+        )
     raw_payload["resources"] = enriched_resources
     raw_payload["stats"].update(metadata_stats)
     raw_payload["stats"].update(hr_link_stats)
