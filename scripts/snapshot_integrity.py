@@ -106,6 +106,34 @@ def _has_verified_public_name(item: dict[str, Any]) -> bool:
     return True
 
 
+def downgrade_unclear_verified_resources(resources: list[Any]) -> int:
+    """Downgrade verified rows that cannot expose a clear public name.
+
+    A single inconsistent metadata row must not block the whole read-only
+    refresh.  Downgrading is fail-closed: the row becomes unverified and
+    protected, so every destructive action stays locked until the name is
+    fixed.
+    """
+
+    changed = 0
+    for item in resources:
+        if not isinstance(item, dict):
+            continue
+        if item.get("metadataVerified") is not True:
+            continue
+        if _has_verified_public_name(item):
+            continue
+        item["metadataVerified"] = False
+        item["protected"] = True
+        item["impactTitle"] = "名称待核，暂不可清理"
+        item["impactDetail"] = "中英文身份无法可靠对应，已锁定全部清理等级"
+        private = item.get("_private")
+        if isinstance(private, dict):
+            private["metadataVerified"] = False
+        changed += 1
+    return changed
+
+
 def _public_value_is_sanitized(value: object) -> bool:
     if isinstance(value, dict):
         return all(
