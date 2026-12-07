@@ -82,6 +82,16 @@ def fail(code, message):
     raise RemoteFailure(code, message)
 
 
+def expected_int(value):
+    """Keep legitimate zero values (empty sidecars) instead of coercing to -1."""
+    if value is None or value == "":
+        return -1
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return -1
+
+
 def write_private_json(path, payload):
     if path.is_symlink() or path.parent.is_symlink() or not path.parent.is_dir():
         fail("unsafe_backup_path", "事务记录路径不可信。")
@@ -494,7 +504,7 @@ def validate_file(path, expected):
         "size": int(current.st_size),
         "nlink": int(current.st_nlink),
     }
-    if any(int(expected.get(key) or -1) != actual[key] for key in actual):
+    if any(expected_int(expected.get(key)) != actual[key] for key in actual):
         fail("file_state_changed", "文件或硬链接状态已变化，请重新生成计划。")
     return actual
 
@@ -783,7 +793,7 @@ def staging_manifest(paths, plan_id, expectations):
                 "source": source_text,
                 "quarantine": str(root / f"{index:06d}-{token}"),
                 **{
-                    key: int(expected.get(key) or -1)
+                    key: expected_int(expected.get(key))
                     for key in ("dev", "inode", "size", "nlink")
                 },
             }
@@ -833,7 +843,7 @@ def stage_files(paths, plan_id, expectations, staged):
             stat.S_ISLNK(lstat.st_mode)
             or not stat.S_ISREG(current.st_mode)
             or any(
-                int(expected.get(key) or -1) != actual[key]
+                expected_int(expected.get(key)) != actual[key]
                 for key in actual
             )
         ):
@@ -901,12 +911,12 @@ def remove_staged(staged, expectations):
                 remaining += 1
                 continue
             inode_key = (
-                int(expected.get("dev") or -1),
-                int(expected.get("inode") or -1),
+                expected_int(expected.get("dev")),
+                expected_int(expected.get("inode")),
             )
             already_removed = removed_by_inode.get(inode_key, 0)
             expected_nlink = (
-                int(expected.get("nlink") or -1) - already_removed
+                expected_int(expected.get("nlink")) - already_removed
             )
             if expected_nlink <= 0 or not validate_recovery_file(
                 destination,
@@ -990,7 +1000,7 @@ def validate_recovery_file(path, expected, *, expected_nlink=None):
         "nlink": int(current.st_nlink),
     }
     expected_values = {
-        key: int(expected.get(key) or -1)
+        key: expected_int(expected.get(key))
         for key in actual
     }
     if expected_nlink is not None:
@@ -1067,7 +1077,7 @@ def load_recovery_transaction(plan_id):
         if quarantine != expected_quarantine:
             fail("recovery_mapping_invalid", "事务隔离路径无法验证。")
         expected = {
-            key: int(raw.get(key) or -1)
+            key: expected_int(raw.get(key))
             for key in ("dev", "inode", "size", "nlink")
         }
         if any(value < 0 for value in expected.values()):

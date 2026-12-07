@@ -228,14 +228,14 @@ class RemoteExecutorSimulationTests(unittest.TestCase):
         )
         return source
 
-    def expectations(self):
+    def expectations(self, paths=None):
         result = {}
-        for path in (
+        for path in paths or (
             self.payload,
             self.library_payload,
             self.legacy_payload,
         ):
-            stat_result = path.stat()
+            stat_result = Path(path).stat()
             result[str(path)] = {
                 "dev": stat_result.st_dev,
                 "inode": stat_result.st_ino,
@@ -245,16 +245,7 @@ class RemoteExecutorSimulationTests(unittest.TestCase):
         return result
 
     def expectations_without_legacy(self):
-        result = {}
-        for path in (self.payload, self.library_payload):
-            stat_result = path.stat()
-            result[str(path)] = {
-                "dev": stat_result.st_dev,
-                "inode": stat_result.st_ino,
-                "size": stat_result.st_size,
-                "nlink": stat_result.st_nlink,
-            }
-        return result
+        return self.expectations((self.payload, self.library_payload))
 
     def run_executor(
         self,
@@ -265,10 +256,12 @@ class RemoteExecutorSimulationTests(unittest.TestCase):
         include_moviepilot_index=False,
         include_legacy=False,
         missing_expectations=None,
+        extra_paths=(),
     ):
         unlink_paths = [str(self.payload), str(self.library_payload)]
         if include_legacy:
             unlink_paths.append(str(self.legacy_payload))
+        unlink_paths.extend(str(path) for path in extra_paths)
         operations = {
             "qbStop": (
                 [TASK_HASH]
@@ -309,9 +302,7 @@ class RemoteExecutorSimulationTests(unittest.TestCase):
                     "mode": mode,
                     "operations": operations,
                     "fileExpectations": (
-                        self.expectations()
-                        if files and include_legacy
-                        else self.expectations_without_legacy()
+                        self.expectations(unlink_paths)
                         if files
                         else {}
                     ),
@@ -402,6 +393,22 @@ class RemoteExecutorSimulationTests(unittest.TestCase):
             (backup / "transaction.json").stat().st_mode & 0o777,
             0o600,
         )
+
+    def test_delete_accepts_zero_byte_sidecar(self):
+        sidecar = self.library / "Fixture.nfo"
+        sidecar.write_bytes(b"")
+
+        completed, result = self.run_executor(
+            "delete",
+            files=True,
+            extra_paths=(sidecar,),
+        )
+
+        self.assertEqual(completed.returncode, 0)
+        self.assertTrue(result["ok"], result)
+        self.assertFalse(sidecar.exists())
+        self.assertFalse(self.payload.exists())
+        self.assertFalse(self.library_payload.exists())
 
     def test_delete_removes_all_hardlinks_only_after_task_exit(self):
         completed, result = self.run_executor("delete", files=True)
