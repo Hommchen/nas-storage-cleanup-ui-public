@@ -195,7 +195,9 @@ for attempt in $(seq 1 30); do
      curl -fsS http://127.0.0.1:3001/ >/dev/null &&
      curl -fsS http://{shlex.quote(pi_address())}:3000/ >/dev/null &&
      curl -fsS http://{shlex.quote(pi_address())}:3000/control/health >/tmp/pinas-cleanup-gateway-health.json; then
-    break
+    if /usr/bin/python3 -c 'import json,sys; d=json.load(open("/tmp/pinas-cleanup-health.json")); sys.exit(0 if d.get("inventoryCurrent") is True and d.get("snapshotFresh") is True else 1)'; then
+      break
+    fi
   fi
   sleep 1
 done
@@ -210,7 +212,21 @@ assert health["executionEnabled"] is True
 assert health["inventoryCurrent"] is True
 assert health["runtimeMode"] == "pi-local"
 assert health["hostName"] == "raspberrypi"
-assert gateway_health == health
+# The gateway fetch can be a second later, so snapshotAgeSeconds may differ.
+for key in (
+    "ok",
+    "service",
+    "executionEnabled",
+    "inventoryCurrent",
+    "snapshotFresh",
+    "snapshotMaxAgeSeconds",
+    "runtimeMode",
+    "hostName",
+    "configReady",
+    "hitAndRunEnabled",
+    "configFingerprint",
+):
+    assert gateway_health.get(key) == health.get(key), key
 PY
 sudo -n systemctl is-enabled pinas-storage-cleanup-control.service pinas-storage-cleanup-web.service pinas-storage-cleanup-gateway.service
 sudo -n systemctl is-active pinas-storage-cleanup-control.service pinas-storage-cleanup-web.service pinas-storage-cleanup-gateway.service
