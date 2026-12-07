@@ -55,6 +55,9 @@ def path_is_allowed(
     return any(path == root or root in path.parents for root in roots)
 
 
+MAX_MISSING_FILE_ACKNOWLEDGEMENTS = 8
+
+
 def _canonical_digest(value: Any) -> str:
     encoded = json.dumps(
         value,
@@ -657,6 +660,14 @@ def build_plan(
             _add_reason(blocks, reason["code"], reason["message"])
         for warning in resource_warnings:
             _add_reason(warnings, warning["code"], warning["message"])
+
+    if len(missing_file_expectations_by_path) > MAX_MISSING_FILE_ACKNOWLEDGEMENTS:
+        _add_reason(
+            blocks,
+            "too_many_missing_files",
+            "一次最多确认 "
+            f"{MAX_MISSING_FILE_ACKNOWLEDGEMENTS} 个缺失文件，请分批执行。",
+        )
 
     if requires_site_ack and not acknowledge_site_risk:
         _add_reason(

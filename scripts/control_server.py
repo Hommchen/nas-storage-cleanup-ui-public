@@ -434,6 +434,12 @@ class ControlState:
         except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
             self.inventory_current = False
             self.snapshot_fresh = False
+            detail = str(getattr(exc, "stderr", "") or exc).strip()
+            if detail:
+                print(
+                    f"[control] refresh failed: {detail[-1200:]}",
+                    file=sys.stderr,
+                )
             raise ApiError(502, "refresh_failed", "NAS 只读刷新失败。") from exc
         finally:
             self.operation_lock.release()

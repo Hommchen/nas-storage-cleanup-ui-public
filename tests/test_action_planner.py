@@ -512,6 +512,53 @@ class ActionPlannerTests(unittest.TestCase):
         self.assertNotIn("missingFileExpectations", public)
         self.assertNotIn(missing_path, json.dumps(public, ensure_ascii=False))
 
+    def test_delete_blocks_more_than_executor_missing_file_limit(self):
+        resources = []
+        for index in range(9):
+            selected = resource(
+                f"res_limit_{index}",
+                tasks=[task(task_hash=f"{index + 1:040x}")],
+                file_path=(
+                    "/mnt/sdc/downloads/completed/"
+                    f"Limit{index}/Limit{index}.mkv"
+                ),
+            )
+            selected["files"][0]["inode"] = 100 + index
+            selected["cleanupFiles"][0]["inode"] = 100 + index
+            selected["cleanupFiles"].append(
+                {
+                    "path": (
+                        "/mnt/sdc/downloads/completed/"
+                        f"Limit{index}/Limit{index}.S01E28.mkv"
+                    ),
+                    "source": "qb",
+                    "allowed": True,
+                    "exists": False,
+                    "regular": False,
+                    "relativeSafe": True,
+                    "required": True,
+                    "qbExpectedSize": 570891555,
+                    "qbProgress": 1,
+                }
+            )
+            resources.append(selected)
+
+        plan = build_plan(
+            inventory(*resources),
+            snapshot_id="snap_test",
+            resource_ids=[item["id"] for item in resources],
+            mode="delete",
+            acknowledge_site_risk=True,
+            acknowledge_missing_files=True,
+            now=NOW,
+        )
+
+        self.assertFalse(plan["canExecute"])
+        self.assertIn(
+            "too_many_missing_files",
+            {item["code"] for item in plan["blocks"]},
+        )
+
     def test_missing_file_ack_stays_blocked_for_unverified_sidecar(self):
         selected = resource(
             "res_bad_missing_ack",

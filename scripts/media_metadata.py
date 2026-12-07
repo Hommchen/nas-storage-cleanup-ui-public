@@ -283,14 +283,21 @@ def needs_bilingual_name(item: dict[str, Any]) -> bool:
 def bilingual_name_verified(item: dict[str, Any]) -> bool:
     """A cleanup row is identifiable when its title is sufficiently clear."""
 
+    title = _clean_text(item.get("title"), maximum=300)
+    english = _clean_text(item.get("englishTitle"), maximum=300)
     if (
         item.get("metadataResolved") is True
-        and has_latin(item.get("title"))
-        and has_latin(item.get("englishTitle"))
+        and has_latin(title)
+        and has_latin(english)
         and not any(
-            marker in str(item.get("title") or "")
+            marker in title
             for marker in ("待识别", "待核")
         )
+        # A qB-only row whose Chinese label is also reused as the English
+        # title is still a release label, not a confirmed media identity.
+        # Keep it locked; the public snapshot integrity check enforces the
+        # same rule and would otherwise reject the whole refresh.
+        and (bool(item.get("library")) or title != english)
     ):
         return True
     return not needs_bilingual_name(item)

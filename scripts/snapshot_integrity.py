@@ -195,7 +195,10 @@ def validate_snapshot_pair(
             if item.get("protected") is not True:
                 raise ValueError("unverified metadata is not locked")
         elif not _has_verified_public_name(item):
-            raise ValueError("verified metadata lacks a clear public name")
+            raise ValueError(
+                "verified metadata lacks a clear public name: "
+                f"{item.get('id')}"
+            )
         if item.get("seedTasks") is not None and not isinstance(
             item.get("seedTasks"),
             list,

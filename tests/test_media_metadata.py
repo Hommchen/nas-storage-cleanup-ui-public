@@ -18,6 +18,7 @@ from scripts.media_metadata import (
     _validated_result,
     apply_metadata_overrides,
     annotate_hr_missing_resources,
+    bilingual_name_verified,
     enrich_and_merge_resources,
     make_hr_metadata_resources,
     metadata_cache_key,
@@ -2083,6 +2084,28 @@ class MediaMetadataTests(unittest.TestCase):
             "名称待核，暂不可清理",
         )
         self.assertFalse(merged[0]["_private"]["metadataVerified"])
+
+    def test_qb_only_same_cjk_title_with_latin_fragment_is_not_verified(self):
+        self.assertFalse(
+            bilingual_name_verified(
+                {
+                    "title": "麻豆传媒 MD 至 MD",
+                    "englishTitle": "麻豆传媒 MD 至 MD",
+                    "library": False,
+                    "metadataResolved": True,
+                }
+            )
+        )
+        self.assertTrue(
+            bilingual_name_verified(
+                {
+                    "title": "麻豆传媒 MD 至 MD",
+                    "englishTitle": "Madou Media Collection",
+                    "library": False,
+                    "metadataResolved": True,
+                }
+            )
+        )
 
     def test_hash_like_unresolved_name_is_redacted_from_public_identity(self):
         resource = raw_resource(
