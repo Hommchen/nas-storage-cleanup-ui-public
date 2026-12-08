@@ -324,11 +324,14 @@ def _common_library_roots() -> list[Path]:
         ("downloads", "finished"),
         ("media", "movies"),
         ("media", "tv"),
+        ("media", "other"),
         ("library",),
         (".media-main", "movies"),
         (".media-main", "tv"),
+        (".media-main", "other"),
         ("movies",),
         ("tv",),
+        ("other",),
     )
     for volume in volumes:
         for layout in layouts:
@@ -403,8 +406,19 @@ def discover_config(current: dict[str, Any] | None = None, *, project_root: Path
         if isinstance(value, str) and not value.startswith("/path/to/")
     ]
     roots = _valid_allowed_roots(current_roots)
+    # Keep operator-provided roots, but also pick up newly added common
+    # library folders such as a Jellyfin "Other" library.  Previously this
+    # only ran when the current list was empty, so adding a new library left
+    # its resources visible but permanently outside the cleanup allowlist.
+    common_roots = _valid_allowed_roots(_common_library_roots())
+    if common_roots:
+        roots = _valid_allowed_roots(
+            current_roots + [Path(value) for value in common_roots]
+        )
     if not roots:
-        roots = _valid_allowed_roots(_moviepilot_library_roots(moviepilot_db) + _common_library_roots())
+        roots = _valid_allowed_roots(
+            _moviepilot_library_roots(moviepilot_db) + _common_library_roots()
+        )
     if roots:
         base["allowed_roots"] = roots
 
