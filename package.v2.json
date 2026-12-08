@@ -3,7 +3,7 @@
     "name": "存储清理",
     "description": "一键清理全链路耦合：自动发现 MoviePilot、qB、媒体目录与硬链接关系，联动核验做种、H&R 后安全释放空间。无特定媒体服务器也能使用。需先部署 NAS 清理台服务。",
     "labels": "存储,媒体库,下载管理",
-    "version": "1.0.23",
+    "version": "1.0.24",
     "icon": "https://raw.githubusercontent.com/Hommchen/nas-storage-cleanup-ui-public/main/public/storagecleanup.svg",
     "author": "Hommchen",
     "level": 1,
@@ -33,7 +33,8 @@
       "v1.0.3": "新增手机卡片布局、横向筛选、双行操作面板及安全区弹窗适配",
       "v1.0.2": "全部操作栏和弹窗统一挂到浏览器根节点，始终相对当前视口定位",
       "v1.0.1": "操作栏固定到浏览器视口，并使用版本化联邦入口避免旧前端缓存",
-      "v1.0.0": "接入 PiNAS 清理台原生 Vue 页面、侧栏入口与三档真实执行链路"
+      "v1.0.0": "接入 PiNAS 清理台原生 Vue 页面、侧栏入口与三档真实执行链路",
+      "v1.0.24": "修复配置页连接失败横幅在恢复或重新加载后残留；同步名称复核文档"
     }
   }
 }
