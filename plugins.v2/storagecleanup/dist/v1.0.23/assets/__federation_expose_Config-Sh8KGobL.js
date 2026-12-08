@@ -221,6 +221,7 @@ function buildConfig() {
 async function load() {
   loading.value = true;
   error.value = '';
+  bridgeHealth.value = null;
   try {
     if (!props.api.get) throw new Error('MoviePilot 没有提供插件 API。')
     const payload = unwrap(await props.api.get(`${pluginBase.value}/config`));
@@ -285,6 +286,7 @@ async function applyDiscovery() {
       throw new Error(payload?.error?.message || '自动配置保存失败。')
     }
     applyConfig(payload.config);
+    bridgeHealth.value = null;
     moviepilotSites.value = payload.hitAndRunSites || moviepilotSites.value;
     emit('config-saved', payload.config);
     probe.value = payload.probe || null;
@@ -309,6 +311,7 @@ async function save() {
     const payload = unwrap(await props.api.post(`${pluginBase.value}/config`, { config }));
     if (!payload?.ok || !payload.config) throw new Error(payload?.error?.message || '配置保存失败。')
     applyConfig(payload.config);
+    bridgeHealth.value = null;
     moviepilotSites.value = payload.hitAndRunSites || moviepilotSites.value;
     emit('config-saved', payload.config);
     probe.value = payload.probe || null;
@@ -622,6 +625,6 @@ return (_ctx, _cache) => {
 }
 
 };
-const Config = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-7d5d4a56"]]);
+const Config = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-a5143ec2"]]);
 
 export { _export_sfc as _, Config as default };

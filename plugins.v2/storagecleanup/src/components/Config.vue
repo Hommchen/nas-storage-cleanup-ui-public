@@ -128,6 +128,7 @@ function buildConfig() {
 async function load() {
   loading.value = true
   error.value = ''
+  bridgeHealth.value = null
   try {
     if (!props.api.get) throw new Error('MoviePilot 没有提供插件 API。')
     const payload = unwrap(await props.api.get(`${pluginBase.value}/config`))
@@ -192,6 +193,7 @@ async function applyDiscovery() {
       throw new Error(payload?.error?.message || '自动配置保存失败。')
     }
     applyConfig(payload.config)
+    bridgeHealth.value = null
     moviepilotSites.value = payload.hitAndRunSites || moviepilotSites.value
     emit('config-saved', payload.config)
     probe.value = payload.probe || null
@@ -216,6 +218,7 @@ async function save() {
     const payload = unwrap(await props.api.post(`${pluginBase.value}/config`, { config }))
     if (!payload?.ok || !payload.config) throw new Error(payload?.error?.message || '配置保存失败。')
     applyConfig(payload.config)
+    bridgeHealth.value = null
     moviepilotSites.value = payload.hitAndRunSites || moviepilotSites.value
     emit('config-saved', payload.config)
     probe.value = payload.probe || null

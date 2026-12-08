@@ -1,5 +1,5 @@
 import { importShared } from './__federation_fn_import-JrT3xvdd.js';
-import AppPage, { c as createLatestPlanApi } from './__federation_expose_AppPage-opvqgraq.js';
+import AppPage, { c as createLatestPlanApi } from './__federation_expose_AppPage-DDfmNyhx.js';
 
 const {unref:_unref,openBlock:_openBlock,createBlock:_createBlock} = await importShared('vue');
 
