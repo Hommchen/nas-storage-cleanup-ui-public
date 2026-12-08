@@ -190,17 +190,23 @@ sudo -n systemctl restart pinas-storage-cleanup-control.service pinas-storage-cl
     ssh_script(
         f"""
 set -euo pipefail
+ready=0
 for attempt in $(seq 1 30); do
   if curl -fsS http://127.0.0.1:8765/health >/tmp/pinas-cleanup-health.json &&
      curl -fsS http://127.0.0.1:3001/ >/dev/null &&
      curl -fsS http://{shlex.quote(pi_address())}:3000/ >/dev/null &&
      curl -fsS http://{shlex.quote(pi_address())}:3000/control/health >/tmp/pinas-cleanup-gateway-health.json; then
     if /usr/bin/python3 -c 'import json,sys; d=json.load(open("/tmp/pinas-cleanup-health.json")); sys.exit(0 if d.get("inventoryCurrent") is True and d.get("snapshotFresh") is True else 1)'; then
+      ready=1
       break
     fi
   fi
   sleep 1
 done
+if [ "$ready" -ne 1 ]; then
+  echo "cleanup services did not become ready (control/UI/gateway or inventory current)" >&2
+  exit 1
+fi
 /usr/bin/python3 {shlex.quote(str(release / "scripts/smoke-readonly.py"))} --expect-execution-enabled
 /usr/bin/python3 - <<'PY'
 import json
