@@ -422,7 +422,7 @@ def build_plan(
             _add_reason(
                 resource_blocks,
                 "protected_resource",
-                "资源仍在 H&R、下载或待核保护中。",
+                "资源仍在 H&R、未完成下载或其他安全保护中。",
             )
         if any(task.get("progress", 0) < 1 for task in tasks):
             _add_reason(
