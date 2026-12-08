@@ -351,10 +351,11 @@ class ActionPlannerTests(unittest.TestCase):
         self.assertIn("hr_protected", codes)
         self.assertIn("unfinished_task", codes)
 
-    def test_unverified_bilingual_identity_blocks_every_cleanup_level(self):
+    def test_unverified_name_warns_but_does_not_block_cleanup(self):
         selected = resource("res_unknown", tasks=[task()])
         selected["metadataVerified"] = False
-        selected["protected"] = True
+        selected["metadataReviewRequired"] = True
+        selected["protected"] = False
         source = inventory(selected)
 
         for mode in ("pause", "retire", "delete"):
@@ -366,8 +367,12 @@ class ActionPlannerTests(unittest.TestCase):
                     mode=mode,
                     now=NOW,
                 )
-                self.assertFalse(plan["canExecute"])
+                self.assertTrue(plan["canExecute"])
                 self.assertIn(
+                    "metadata_unverified",
+                    {item["code"] for item in plan["warnings"]},
+                )
+                self.assertNotIn(
                     "metadata_unverified",
                     {item["code"] for item in plan["blocks"]},
                 )

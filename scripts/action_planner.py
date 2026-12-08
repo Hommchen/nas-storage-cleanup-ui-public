@@ -414,9 +414,9 @@ def build_plan(
             )
         if resource.get("metadataVerified") is not True:
             _add_reason(
-                resource_blocks,
+                resource_warnings,
                 "metadata_unverified",
-                "中英文名称尚未可靠对应，已锁定全部清理等级。",
+                "名称未核实；清理范围仍由 qB / 媒体文件清单决定，请确认选择正确。",
             )
         if resource.get("protected"):
             _add_reason(

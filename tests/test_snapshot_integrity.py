@@ -109,14 +109,23 @@ class SnapshotIntegrityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_snapshot_pair(public, private)
 
-    def test_unverified_name_must_remain_locked(self):
+    def test_unverified_name_needs_review_flag_but_not_a_hard_lock(self):
+        public, private = pair()
+        public["resources"][0]["metadataVerified"] = False
+        public["resources"][0]["metadataReviewRequired"] = True
+        public["resources"][0]["protected"] = False
+        private["resources"]["res_a"]["metadataVerified"] = False
+        public["stats"]["metadataUnverifiedResources"] = 1
+        private["stats"]["metadataUnverifiedResources"] = 1
+
+        validate_snapshot_pair(public, private)
+
         public, private = pair()
         public["resources"][0]["metadataVerified"] = False
         public["resources"][0]["protected"] = False
         private["resources"]["res_a"]["metadataVerified"] = False
         public["stats"]["metadataUnverifiedResources"] = 1
         private["stats"]["metadataUnverifiedResources"] = 1
-
         with self.assertRaises(ValueError):
             validate_snapshot_pair(public, private)
 
@@ -137,9 +146,11 @@ class SnapshotIntegrityTests(unittest.TestCase):
 
         self.assertEqual(changed, 1)
         self.assertFalse(item["metadataVerified"])
-        self.assertTrue(item["protected"])
-        self.assertEqual(item["impactTitle"], "名称待核，暂不可清理")
+        self.assertTrue(item["metadataReviewRequired"])
+        self.assertFalse(item["protected"])
+        self.assertEqual(item["impactTitle"], "名称待核，可清理")
         self.assertFalse(item["_private"]["metadataVerified"])
+        self.assertTrue(item["_private"]["metadataReviewRequired"])
         item.pop("_private")
         private["resources"]["res_a"]["metadataVerified"] = False
         public["stats"]["metadataUnverifiedResources"] = 1
