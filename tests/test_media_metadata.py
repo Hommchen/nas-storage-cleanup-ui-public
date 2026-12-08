@@ -737,7 +737,8 @@ class MediaMetadataTests(unittest.TestCase):
         merged, _ = enrich_and_merge_resources([resource], {})
 
         self.assertFalse(merged[0]["metadataVerified"])
-        self.assertTrue(merged[0]["protected"])
+        self.assertFalse(merged[0]["protected"])
+        self.assertTrue(merged[0]["metadataReviewRequired"])
 
     def test_anne_happy_episode_overrides_are_tv_identity(self):
         path = Path(__file__).resolve().parents[1] / "db" / "media-name-overrides.json"
@@ -1912,7 +1913,8 @@ class MediaMetadataTests(unittest.TestCase):
             "movie:tmdb:376257",
         )
         self.assertFalse(merged[0]["metadataVerified"])
-        self.assertTrue(merged[0]["protected"])
+        self.assertFalse(merged[0]["protected"])
+        self.assertTrue(merged[0]["metadataReviewRequired"])
 
     def test_bilingual_library_duplicate_without_year_joins_unique_tmdb_series(self):
         exact = raw_resource(
@@ -2078,10 +2080,11 @@ class MediaMetadataTests(unittest.TestCase):
         self.assertEqual(merged[0]["type"], "电视剧")
         self.assertEqual(merged[0]["edition"], "S02 · 未入库")
         self.assertFalse(merged[0]["metadataVerified"])
-        self.assertTrue(merged[0]["protected"])
+        self.assertFalse(merged[0]["protected"])
+        self.assertTrue(merged[0]["metadataReviewRequired"])
         self.assertEqual(
             merged[0]["impactTitle"],
-            "名称待核，暂不可清理",
+            "名称待核，可清理",
         )
         self.assertFalse(merged[0]["_private"]["metadataVerified"])
 
@@ -2125,7 +2128,8 @@ class MediaMetadataTests(unittest.TestCase):
         self.assertEqual(merged[0]["title"], "未知资源")
         self.assertEqual(merged[0]["englishTitle"], "Unresolved title")
         self.assertFalse(merged[0]["metadataVerified"])
-        self.assertTrue(merged[0]["protected"])
+        self.assertFalse(merged[0]["protected"])
+        self.assertTrue(merged[0]["metadataReviewRequired"])
         self.assertEqual(stats["metadataUnresolvedQbResources"], 1)
 
     def test_cache_drops_sensitive_or_invalid_entries(self):

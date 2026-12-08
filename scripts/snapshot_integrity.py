@@ -110,9 +110,10 @@ def downgrade_unclear_verified_resources(resources: list[Any]) -> int:
     """Downgrade verified rows that cannot expose a clear public name.
 
     A single inconsistent metadata row must not block the whole read-only
-    refresh.  Downgrading is fail-closed: the row becomes unverified and
-    protected, so every destructive action stays locked until the name is
-    fixed.
+    refresh.  Downgrading is fail-closed on identity: the row becomes
+    unverified and carries a review flag, while file and hardlink safety
+    still decides whether a cleanup plan may execute.  Name ambiguity alone
+    is a warning, not a destructive-action lock.
     """
 
     changed = 0
@@ -124,12 +125,19 @@ def downgrade_unclear_verified_resources(resources: list[Any]) -> int:
         if _has_verified_public_name(item):
             continue
         item["metadataVerified"] = False
-        item["protected"] = True
-        item["impactTitle"] = "名称待核，暂不可清理"
-        item["impactDetail"] = "中英文身份无法可靠对应，已锁定全部清理等级"
+        item["metadataReviewRequired"] = True
+        item["impactTitle"] = (
+            "名称待核，仍受其他保护"
+            if item.get("protected") is True
+            else "名称待核，可清理"
+        )
+        item["impactDetail"] = (
+            "中英文身份未核实；清理范围仍由 qB / 媒体文件清单决定"
+        )
         private = item.get("_private")
         if isinstance(private, dict):
             private["metadataVerified"] = False
+            private["metadataReviewRequired"] = True
         changed += 1
     return changed
 
@@ -220,8 +228,11 @@ def validate_snapshot_pair(
         metadata_verified = item.get("metadataVerified")
         if metadata_verified is not True:
             unverified += 1
-            if item.get("protected") is not True:
-                raise ValueError("unverified metadata is not locked")
+            if (
+                item.get("metadataReviewRequired") is not True
+                and item.get("protected") is not True
+            ):
+                raise ValueError("unverified metadata lacks a review flag")
         elif not _has_verified_public_name(item):
             raise ValueError(
                 "verified metadata lacks a clear public name: "

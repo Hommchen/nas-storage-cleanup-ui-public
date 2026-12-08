@@ -135,13 +135,13 @@
       "hr": false,
       "hrPending": false,
       "brush": false,
-      "protected": true,
+      "protected": false,
       "qbSummary": "无 qB 任务",
       "siteSummary": "下载区",
       "librarySummary": "未入库",
       "libraryDetail": "仅在下载区",
       "seedTasks": null,
-      "impactTitle": "名称待核，暂不可清理",
+      "impactTitle": "名称待核，可清理",
       "impactDetail": "中英文身份无法可靠对应，已锁定全部清理等级",
       "mediaPath": "",
       "downloadPath": "",
@@ -149,8 +149,9 @@
       "qbTasks": "0 个关联任务",
       "removeLibrary": "未入库，无需处理媒体库",
       "stopSeeding": "停止 0 个关联任务；文件仍保留",
-      "deleteAll": "名称待核，暂不可清理",
-      "metadataVerified": false
+      "deleteAll": "名称待核，可清理",
+      "metadataVerified": false,
+      "metadataReviewRequired": true
     }
   ],
   "snapshotId": "snap_111111111111111111111111"

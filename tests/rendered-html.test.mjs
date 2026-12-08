@@ -175,8 +175,9 @@ test("locks every name or identity conflict and merges duplicate series rows", a
     snapshot.stats.metadataUnverifiedResources,
   );
   assert.ok(unverified.length > 0);
-  assert.ok(unverified.every((item) => item.protected));
+  assert.ok(unverified.every((item) => item.metadataReviewRequired === true));
   assert.equal(unsettled.length, 1);
   assert.equal(unsettled[0].metadataVerified, false);
-  assert.equal(unsettled[0].impactTitle, "名称待核，暂不可清理");
+  assert.equal(unsettled[0].protected, false);
+  assert.equal(unsettled[0].impactTitle, "名称待核，可清理");
 });

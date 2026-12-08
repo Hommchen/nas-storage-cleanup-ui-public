@@ -1775,7 +1775,7 @@ def _merge_group(
     )
     protected = (
         any(bool(item.get("protected")) for item in items)
-        or not name_verified
+        or identity_conflict
     )
     unfinished = any(_task_is_unfinished(task) for task in qb_tasks)
     task_hr_protected = any(
@@ -1785,8 +1785,6 @@ def _merge_group(
     lock_reasons: list[str] = []
     if identity_conflict:
         lock_reasons.append("媒体身份冲突")
-    elif not name_verified:
-        lock_reasons.append("名称身份待核")
     if unfinished:
         lock_reasons.append("关联任务未完成")
     if hr or hr_pending or task_hr_protected:
@@ -1795,6 +1793,7 @@ def _merge_group(
         lock_reasons.append("安全状态待核")
     lock_reason = "；".join(lock_reasons)
     private["metadataVerified"] = name_verified
+    private["metadataReviewRequired"] = not name_verified
     private["metadataProviderVerified"] = metadata_provider_verified
     seed_task_groups: dict[
         tuple[str, str, str, str],
@@ -1823,12 +1822,16 @@ def _merge_group(
         "媒体身份冲突，暂不可清理"
         if identity_conflict
         else (
-            "名称待核，暂不可清理"
-            if not name_verified
+            "名称待核，仍受其他保护"
+            if not name_verified and protected
             else (
-                f"同时影响 {len(qb_tasks)} 个 qB / PT 任务"
-                if qb_tasks
-                else "不会影响当前做种"
+                "名称待核，可清理"
+                if not name_verified
+                else (
+                    f"同时影响 {len(qb_tasks)} 个 qB / PT 任务"
+                    if qb_tasks
+                    else "不会影响当前做种"
+                )
             )
         )
     )
@@ -1848,7 +1851,9 @@ def _merge_group(
     if identity_conflict:
         impact_detail = "同一剧名对应多个媒体身份，已合并展示并锁定清理"
     elif not name_verified:
-        impact_detail = "中英文身份无法可靠对应，已锁定全部清理等级"
+        impact_detail = (
+            "中英文身份未核实；清理范围仍由 qB / 媒体文件清单决定"
+        )
     elif not qb_tasks:
         impact_detail = "完整删除会让该资源从媒体库消失"
     size_label = _human_size(size_gib)
@@ -1901,6 +1906,7 @@ def _merge_group(
         "hrPending": hr_pending,
         "brush": brush,
         "metadataVerified": name_verified,
+        "metadataReviewRequired": not name_verified,
         "metadataProviderVerified": metadata_provider_verified,
         "protected": protected,
         "lockReason": lock_reason,
