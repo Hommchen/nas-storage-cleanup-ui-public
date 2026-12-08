@@ -925,6 +925,52 @@ class ActionPlannerTests(unittest.TestCase):
         self.assertNotIn("/mnt/", serialized)
         self.assertEqual(public["operationCounts"]["qbStop"], 1)
 
+    def test_delete_warns_when_archival_hardlinks_are_included(self):
+        archive_path = (
+            "/mnt/sdc/.media-main/.bluray-raw/Fixture (2026)/BDMV/STREAM/00001.m2ts"
+        )
+        source = inventory(resource("res_a", file_path=archive_path))
+        plan = build_plan(
+            source,
+            snapshot_id="snap_test",
+            resource_ids=["res_a"],
+            mode="delete",
+            allowed_roots=(
+                "/mnt/sdc/.media-main/.bluray-raw",
+                "/mnt/sdc/downloads/completed",
+            ),
+            now=NOW,
+        )
+
+        self.assertTrue(plan["canExecute"])
+        warning = next(
+            item
+            for item in plan["warnings"]
+            if item["code"] == "archival_hardlink_impact"
+        )
+        self.assertIn("归档/修复/暂存", warning["message"])
+        self.assertIn("0.0 GiB", warning["message"])
+
+    def test_public_plan_includes_qb_task_details_without_paths(self):
+        task_item = task()
+        task_item["name"] = "Example.Release.2026.2160p"
+        source = inventory(resource("res_a", tasks=[task_item]))
+        plan = build_plan(
+            source,
+            snapshot_id="snap_test",
+            resource_ids=["res_a"],
+            mode="pause",
+            now=NOW,
+        )
+        public = public_plan(plan)
+        serialized = str(public)
+
+        self.assertEqual(
+            public["resources"][0]["tasks"][0]["name"],
+            "Example.Release.2026.2160p",
+        )
+        self.assertNotIn("/mnt/", serialized)
+
     def test_path_allowlist_resists_prefix_and_parent_traversal(self):
         self.assertTrue(
             path_is_allowed("/mnt/sdc/downloads/completed/Title/file.mkv")

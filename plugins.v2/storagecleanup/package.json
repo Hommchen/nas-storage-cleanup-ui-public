@@ -1,7 +1,7 @@
 {
   "name": "moviepilot-storage-cleanup-plugin",
   "private": true,
-  "version": "1.0.22",
+  "version": "1.0.23",
   "description": "MoviePilot entry for the NAS Storage Cleanup console.",
   "license": "MIT",
   "repository": {

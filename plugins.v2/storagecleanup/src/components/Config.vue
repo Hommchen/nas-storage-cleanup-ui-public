@@ -28,6 +28,7 @@ const probe = ref(null)
 const discovery = ref(null)
 const discovering = ref(false)
 const discoveryError = ref('')
+const bridgeHealth = ref(null)
 const advancedOpen = ref(false)
 const moviepilotSites = ref([])
 
@@ -136,9 +137,23 @@ async function load() {
     probe.value = payload.probe || null
     if (!probe.value?.ok) void discover()
   } catch (err) {
+    await checkBridge()
     error.value = apiErrorMessage(err, '无法读取清理台配置。')
   } finally {
     loading.value = false
+  }
+}
+
+async function checkBridge() {
+  try {
+    bridgeHealth.value = unwrap(
+      await props.api.get(`${pluginBase.value}/bridge-health`),
+    )
+  } catch (err) {
+    bridgeHealth.value = {
+      ok: false,
+      error: { message: apiErrorMessage(err, '无法读取清理台连接状态。') },
+    }
   }
 }
 
@@ -225,6 +240,17 @@ onMounted(load)
       <h2>存储清理设置</h2>
       <p>一般无需填写，先点“自动识别”；识别失败再用手动配置。</p>
     </header>
+
+    <div v-if="bridgeHealth && !bridgeHealth.ok" class="notice bridge-health">
+      <strong>MoviePilot 连接清理台失败</strong>
+      <p>{{ bridgeHealth.error?.message || '清理台后台不可达。' }}</p>
+      <small v-if="bridgeHealth.gateway">后台地址：{{ bridgeHealth.gateway }}</small>
+      <small v-if="bridgeHealth.tokenFile">
+        令牌文件：{{ bridgeHealth.tokenFile }}
+        （{{ bridgeHealth.tokenReadable ? '可读' : '不可读' }}）
+      </small>
+      <small v-if="bridgeHealth.hint">{{ bridgeHealth.hint }}</small>
+    </div>
 
     <div v-if="loading" class="notice">正在读取配置…</div>
     <section v-else class="discovery-card">
@@ -378,6 +404,10 @@ textarea { resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, m
 .wide { grid-column: 1 / -1; }
 .notice, .error, .success, .probe { display: grid; gap: 5px; padding: 12px 14px; border-radius: 9px; }
 .notice { background: rgba(128, 128, 128, .12); }
+.bridge-health { border: 1px solid rgba(211, 107, 92, .45); background: rgba(211, 107, 92, .1); }
+.bridge-health strong { color: #d36b5c; }
+.bridge-health p { margin: 0; }
+.bridge-health small { overflow-wrap: anywhere; color: var(--muted); }
 .error { color: #b42318; background: rgba(180, 35, 24, .1); }
 .success { color: #087443; background: rgba(8, 116, 67, .1); }
 .probe { background: rgba(32, 106, 255, .08); }

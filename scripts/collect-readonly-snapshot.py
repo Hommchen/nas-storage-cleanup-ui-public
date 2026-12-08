@@ -314,9 +314,12 @@ MEDIA_PHYSICAL_ALIASES = (
     # Jellyfin/MoviePilot use the mergerfs-facing /mnt/sdc/media paths, while
     # qB and the hardlink payloads live on their real backing filesystems.
     # Stat the backing path for identity matching without changing the public
-    # or MoviePilot display paths.
+    # or MoviePilot display paths.  The broad fallback also catches archival
+    # directories such as .bluray-raw, whose mergefs inode is synthetic and
+    # would otherwise never match the physical library/qB inode.
     ("/mnt/sdc/media/TV", "/mnt/sdd/media/TV"),
     ("/mnt/sdc/media/Movies", "/mnt/sdc/.media-main/Movies"),
+    ("/mnt/sdc/media", "/mnt/sdc/.media-main"),
 )
 
 
@@ -370,8 +373,15 @@ def all_regular_files(path_value):
 def hardlink_path_index():
     paths_by_inode = defaultdict(set)
     verified = True
+    seen_roots = set()
     for root_value in HARDLINK_DISCOVERY_ROOTS:
-        root = Path(root_value)
+        # Resolve mergerfs aliases to their real backing path before walking.
+        # The mergefs view reports synthetic inodes, which never match the
+        # physical inode used by the library/qB inventory.
+        root = physical_media_path(root_value)
+        if str(root) in seen_roots:
+            continue
+        seen_roots.add(str(root))
         if not root.exists():
             continue
         if root.is_symlink() or not root.is_dir():

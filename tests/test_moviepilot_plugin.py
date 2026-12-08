@@ -56,7 +56,7 @@ class MoviePilotPluginTests(unittest.TestCase):
             ).read_text(encoding="utf-8")
         )
         self.assertEqual(manifest["StorageCleanup"]["system_version"], ">=2.14.6")
-        self.assertEqual(manifest["StorageCleanup"]["version"], "1.0.22")
+        self.assertEqual(manifest["StorageCleanup"]["version"], "1.0.23")
         self.assertIn("自动发现 MoviePilot", manifest["StorageCleanup"]["description"])
         self.assertIn(
             "一键清理全链路耦合",
@@ -87,7 +87,7 @@ class MoviePilotPluginTests(unittest.TestCase):
             (PLUGIN_ROOT / "__init__.py").read_text(encoding="utf-8"),
         )
         self.assertTrue(
-            (PLUGIN_ROOT / "dist/v1.0.22/assets/remoteEntry.js").is_file()
+            (PLUGIN_ROOT / "dist/v1.0.23/assets/remoteEntry.js").is_file()
         )
 
     def test_bridge_uses_token_only_in_internal_headers(self):
@@ -135,6 +135,9 @@ class MoviePilotPluginTests(unittest.TestCase):
         plugin_source = (PLUGIN_ROOT / "__init__.py").read_text(encoding="utf-8")
         self.assertIn("def _bridge_request(", plugin_source)
         self.assertIn('status, health = self._bridge_request("/health")', plugin_source)
+        self.assertIn('"/bridge-health"', plugin_source)
+        self.assertIn("def bridge_health(", plugin_source)
+        self.assertIn("tokenReadable", plugin_source)
         self.assertIn(
             'snapshot_status, snapshot = self._bridge_request("/v1/snapshot")',
             plugin_source,
@@ -146,13 +149,16 @@ class MoviePilotPluginTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("function apiErrorMessage(err, fallback)", config_source)
         self.assertGreaterEqual(config_source.count("apiErrorMessage(err,"), 4)
+        self.assertIn("bridge-health", config_source)
+        self.assertIn("MoviePilot 连接清理台失败", config_source)
+        self.assertIn("tokenReadable", config_source)
         self.assertNotIn(
             "err?.message || payload?.error?.message",
             config_source,
         )
 
         remote_entry = (
-            PLUGIN_ROOT / "dist/v1.0.22/assets/remoteEntry.js"
+            PLUGIN_ROOT / "dist/v1.0.23/assets/remoteEntry.js"
         ).read_text(encoding="utf-8")
         config_asset = re.search(
             r"__federation_expose_Config-[A-Za-z0-9_-]+\.js",
@@ -161,7 +167,7 @@ class MoviePilotPluginTests(unittest.TestCase):
         self.assertIsNotNone(config_asset)
         config_bundle = (
             PLUGIN_ROOT
-            / "dist/v1.0.22/assets"
+            / "dist/v1.0.23/assets"
             / config_asset.group(0)
         ).read_text(encoding="utf-8")
         self.assertIn("function apiErrorMessage(err, fallback)", config_bundle)
@@ -174,7 +180,7 @@ class MoviePilotPluginTests(unittest.TestCase):
         self.assertIsNotNone(app_asset)
         app_bundle = (
             PLUGIN_ROOT
-            / "dist/v1.0.22/assets"
+            / "dist/v1.0.23/assets"
             / app_asset.group(0)
         ).read_text(encoding="utf-8")
         self.assertIn("staleOnLoad", app_bundle)

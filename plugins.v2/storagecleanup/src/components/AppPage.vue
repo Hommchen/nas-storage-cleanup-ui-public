@@ -83,6 +83,9 @@ const planMissingFiles = computed(() => (plan.value?.resources || []).flatMap(it
   }))
 )))
 const selectedSize = computed(() => selectedItems.value.reduce((total, item) => total + Number(item.size || 0), 0))
+const hiddenSelectedItems = computed(() => selectedItems.value.filter(
+  item => !visible.value.some(candidate => candidate.id === item.id),
+))
 const executionEnabled = computed(() => Boolean(health.value.executionEnabled))
 const snapshotFresh = computed(() => health.value.snapshotFresh !== false)
 const inventoryCurrent = computed(() => health.value.inventoryCurrent !== false && snapshotFresh.value)
@@ -858,6 +861,15 @@ onUnmounted(stopRefreshTimer)
           <span>完整删除上限 {{ formatGiB(selectedSize) }}</span>
         </p>
         <button class="clear-button" type="button" @click="selected = []">清空</button>
+        <button
+          v-if="hiddenSelectedItems.length"
+          class="selection-scope"
+          type="button"
+          @click="selected = selected.filter(id => visible.some(item => item.id === id))"
+        >
+          其中 {{ hiddenSelectedItems.length }} 项不在当前筛选
+          <small>点此仅保留可见项</small>
+        </button>
         <div class="action-buttons">
           <button
             v-for="(action, mode) in ACTIONS"
@@ -906,6 +918,20 @@ onUnmounted(stopRefreshTimer)
             <b>{{ item.sizeLabel }}</b>
           </div>
         </div>
+
+        <details v-if="plan && plan.resources?.some(item => item.tasks?.length)" class="plan-task-details">
+          <summary>查看 qB 任务明细</summary>
+          <div v-for="item in plan.resources.filter(candidate => candidate.tasks?.length)" :key="item.id">
+            <strong>{{ item.title }}</strong>
+            <div v-for="(task, index) in item.tasks" :key="`${item.id}-${task.name}-${index}`" class="plan-task-row">
+              <span>{{ task.name || '未命名任务' }}</span>
+              <small>
+                {{ [task.site, task.scope].filter(Boolean).join(' · ') }}
+                {{ task.progress < 1 ? ` · ${Math.round(task.progress * 100)}%` : ' · 已完成' }}
+              </small>
+            </div>
+          </div>
+        </details>
 
         <div v-if="planLoading" class="plan-state">正在刷新 NAS 状态并复核关系…</div>
         <div v-else-if="planError" class="plan-state blocked">
@@ -1377,6 +1403,20 @@ button { color: inherit; }
 .action-bar > p { display: grid; gap: 1px; min-width: 160px; margin: 0; }
 .action-bar > p span, .action-level span { color: rgba(255, 255, 255, .64); font-size: 11px; }
 .clear-button { border: 0; background: transparent; color: rgba(255, 255, 255, .66); cursor: pointer; }
+.selection-scope {
+  display: grid;
+  max-width: 190px;
+  gap: 2px;
+  border: 1px solid rgba(255, 201, 116, .38);
+  border-radius: 8px;
+  background: rgba(255, 201, 116, .1);
+  padding: 5px 8px;
+  color: #ffd79a;
+  cursor: pointer;
+  text-align: left;
+  font-size: 11px;
+}
+.selection-scope small { color: #e8c58f; font-size: 10px; }
 .action-buttons { display: contents; }
 .action-level { display: grid; flex: 1; gap: 3px; padding: 10px 14px; border: 1px solid rgba(255, 255, 255, .17); border-radius: 11px; background: rgba(255, 255, 255, .06); color: white; text-align: left; cursor: pointer; }
 .action-level.delete { border-color: rgba(255, 142, 136, .32); background: rgba(196, 75, 71, .28); }
@@ -1411,6 +1451,13 @@ button { color: inherit; }
 .plan-resources > div { display: flex; justify-content: space-between; align-items: center; padding: 10px 13px; border-bottom: 1px solid var(--line); }
 .plan-resources > div:last-child { border-bottom: 0; }
 .plan-resources span { color: var(--muted); font-size: 11px; }
+.plan-task-details { margin: -4px 0 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .02); padding: 9px 11px; }
+.plan-task-details summary { color: var(--muted); cursor: pointer; font-size: 11px; font-weight: 700; }
+.plan-task-details > div { display: grid; gap: 6px; padding-top: 9px; }
+.plan-task-details > div > strong { color: var(--text); font-size: 11px; }
+.plan-task-row { display: grid; gap: 2px; border-top: 1px dashed var(--line); padding-top: 6px; }
+.plan-task-row span { overflow-wrap: anywhere; color: var(--text); font-size: 11px; }
+.plan-task-row small { color: var(--muted); font-size: 10px; }
 .plan-state.passed { color: var(--good); background: rgba(22, 131, 107, .08); }
 .plan-state.blocked, .issues.blocked { color: var(--danger); background: rgba(196, 75, 71, .08); }
 .issues { display: grid; gap: 6px; margin: 0 0 12px; padding: 12px 16px 12px 34px; border-radius: 12px; font-size: 13px; }
