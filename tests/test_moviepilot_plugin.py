@@ -152,6 +152,7 @@ class MoviePilotPluginTests(unittest.TestCase):
         self.assertIn("bridge-health", config_source)
         self.assertIn("MoviePilot 连接清理台失败", config_source)
         self.assertIn("tokenReadable", config_source)
+        self.assertIn("bridgeHealth.value = null", config_source)
         self.assertNotIn(
             "err?.message || payload?.error?.message",
             config_source,
