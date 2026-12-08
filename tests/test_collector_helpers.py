@@ -185,6 +185,32 @@ class CollectorHelperTests(unittest.TestCase):
                 else:
                     helpers["known_paths"] = previous_known_paths
 
+    def test_hardlink_index_resolves_mergerfs_root_to_physical_inode(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            logical_base = root / "media"
+            physical_base = root / ".media-main"
+            logical_base.mkdir()
+            physical_base.mkdir()
+            video = physical_base / "archive.mkv"
+            video.write_bytes(b"fixture")
+            inode = (video.stat().st_dev, video.stat().st_ino)
+
+            previous_aliases = helpers["MEDIA_PHYSICAL_ALIASES"]
+            previous_roots = helpers["HARDLINK_DISCOVERY_ROOTS"]
+            helpers["MEDIA_PHYSICAL_ALIASES"] = (
+                (str(logical_base), str(physical_base)),
+            )
+            helpers["HARDLINK_DISCOVERY_ROOTS"] = (str(logical_base),)
+            try:
+                index, verified = helpers["hardlink_path_index"]()
+            finally:
+                helpers["MEDIA_PHYSICAL_ALIASES"] = previous_aliases
+                helpers["HARDLINK_DISCOVERY_ROOTS"] = previous_roots
+
+            self.assertTrue(verified)
+            self.assertEqual(index[inode], {str(video)})
+
     def test_hardlink_accounting_does_not_count_symlink_as_link(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -57,6 +57,21 @@ def path_is_allowed(
 
 MAX_MISSING_FILE_ACKNOWLEDGEMENTS = 8
 
+ARCHIVAL_HARDLINK_MARKERS = (
+    "/.bluray-raw/",
+    "/backup/pinas-repair-",
+    "/downloads/incoming/",
+)
+
+
+def _is_archival_hardlink_path(value: str) -> bool:
+    normalized = f"/{str(value or '').strip('/')}/"
+    return any(marker in normalized for marker in ARCHIVAL_HARDLINK_MARKERS)
+
+
+def _format_gib(value: int) -> str:
+    return f"{max(0, int(value)) / 1024**3:.1f} GiB"
+
 
 def _canonical_digest(value: Any) -> str:
     encoded = json.dumps(
@@ -504,6 +519,30 @@ def build_plan(
             existing_files = [
                 item for item in cleanup_files if item.get("exists")
             ]
+            archival_files = [
+                item
+                for item in existing_files
+                if _is_archival_hardlink_path(str(item.get("path") or ""))
+            ]
+            if archival_files:
+                archival_inode_sizes: dict[tuple[int, int], int] = {}
+                for item in archival_files:
+                    inode_key = (
+                        int(item.get("dev") or 0),
+                        int(item.get("inode") or 0),
+                    )
+                    archival_inode_sizes.setdefault(
+                        inode_key, int(item.get("size") or 0)
+                    )
+                archival_bytes = sum(archival_inode_sizes.values())
+                _add_reason(
+                    resource_warnings,
+                    "archival_hardlink_impact",
+                    "完整删除将同时清除 "
+                    f"{len(archival_files)} 个归档/修复/暂存目录中的硬链接"
+                    f"（约 {_format_gib(archival_bytes)}）。"
+                    "这些链接不参与媒体库播放，但删除后不可恢复。",
+                )
             if (
                 existing_files
                 and (
@@ -641,6 +680,18 @@ def build_plan(
                 "edition": resource.get("edition") or "",
                 "sizeGiB": resource.get("sizeGiB") or 0,
                 "taskCount": len(tasks),
+                "tasks": [
+                    {
+                        "name": str(task.get("name") or "")[:200],
+                        "site": str(task.get("site") or ""),
+                        "scope": str(task.get("scope") or ""),
+                        "state": str(task.get("state") or ""),
+                        "progress": round(
+                            float(task.get("progress") or 0), 4
+                        ),
+                    }
+                    for task in tasks[:50]
+                ],
                 "fileCount": len(
                     [
                         item

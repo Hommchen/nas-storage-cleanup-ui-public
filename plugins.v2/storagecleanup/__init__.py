@@ -16,7 +16,7 @@ class StorageCleanup(_PluginBase):
     plugin_name = "存储清理"
     plugin_desc = "一键清理全链路耦合：自动发现 MoviePilot、qB、媒体目录与硬链接关系，联动核验做种、H&R 后安全释放空间。无特定媒体服务器也能使用。需先部署 NAS 清理台服务。"
     plugin_icon = "https://raw.githubusercontent.com/Hommchen/nas-storage-cleanup-ui-public/main/public/storagecleanup.svg"
-    plugin_version = "1.0.22"
+    plugin_version = "1.0.23"
     plugin_author = "Hommchen"
     author_url = "https://github.com/Hommchen/nas-storage-cleanup-ui-public"
     plugin_config_prefix = "storagecleanup_"
@@ -40,7 +40,7 @@ class StorageCleanup(_PluginBase):
 
     @staticmethod
     def get_render_mode() -> Tuple[str, str]:
-        return "vue", "dist/v1.0.22/assets"
+        return "vue", "dist/v1.0.23/assets"
 
     @staticmethod
     def get_form() -> Tuple[List[dict], Dict[str, Any]]:
@@ -86,6 +86,12 @@ class StorageCleanup(_PluginBase):
     def get_api(self) -> List[Dict[str, Any]]:
         return [
             self._route("/status", self.status, ["GET"], "读取清理台状态"),
+            self._route(
+                "/bridge-health",
+                self.bridge_health,
+                ["GET"],
+                "诊断 MoviePilot 到清理台的连接",
+            ),
             self._route("/config", self.config_status, ["GET"], "读取清理台配置"),
             self._route("/config", self.update_config, ["POST"], "保存清理台配置"),
             self._route("/discover", self.discover, ["GET"], "自动发现 NAS 配置"),
@@ -166,6 +172,43 @@ class StorageCleanup(_PluginBase):
                 "ok": True,
                 "health": health,
                 "snapshot": snapshot.get("snapshot"),
+            }
+        )
+
+    def bridge_health(self) -> JSONResponse:
+        """Return non-secret connection facts even when the bridge is down."""
+
+        token_error = ""
+        try:
+            self._bridge._token()
+        except RuntimeError as exc:
+            token_error = str(exc)
+        status, health = self._bridge_request("/health")
+        control_ok = status == 200 and health.get("ok") is True
+        error = None
+        if token_error:
+            error = {
+                "code": "cleanup_bridge_token_unavailable",
+                "message": token_error,
+            }
+        elif not control_ok:
+            error = health.get("error") or {
+                "code": "cleanup_bridge_not_ready",
+                "message": "清理台控制服务未返回健康状态。",
+            }
+        return JSONResponse(
+            content={
+                "ok": not token_error and control_ok,
+                "gateway": self._bridge.gateway,
+                "tokenFile": str(self._bridge.token_file),
+                "tokenReadable": not token_error,
+                "controlStatus": status,
+                "controlOk": control_ok,
+                "error": error,
+                "hint": (
+                    "请在 MoviePilot 的插件管理 → 存储清理 → 配置中填写"
+                    "清理台后台地址，并确保令牌文件路径在 MoviePilot 容器内可读。"
+                ),
             }
         )
 

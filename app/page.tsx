@@ -117,6 +117,14 @@ type MissingFileDetail = {
   expectedSizeBytes?: number;
 };
 
+type PlannedTask = {
+  name: string;
+  site: string;
+  scope: string;
+  state: string;
+  progress: number;
+};
+
 type PlannedResource = {
   id: string;
   title: string;
@@ -124,6 +132,7 @@ type PlannedResource = {
   edition: string;
   sizeGiB: number;
   taskCount: number;
+  tasks?: PlannedTask[];
   fileCount: number;
   blocked: boolean;
   blocks: PlanIssue[];
@@ -654,6 +663,9 @@ export default function Home() {
   ]);
   const selectedItems = resources.filter((item) => selected.includes(item.id));
   const selectedSize = selectedItems.reduce((total, item) => total + item.size, 0);
+  const hiddenSelectedItems = selectedItems.filter(
+    (item) => !visible.some((candidate) => candidate.id === item.id),
+  );
 
   const loadSnapshot = async (
     refreshSessionToken = sessionToken,
@@ -1518,6 +1530,22 @@ export default function Home() {
         >
           清空
         </button>
+        {hiddenSelectedItems.length > 0 && (
+          <button
+            type="button"
+            className="selection-scope"
+            onClick={() =>
+              setSelected((current) =>
+                current.filter((id) =>
+                  visible.some((item) => item.id === id),
+                ),
+              )
+            }
+          >
+            其中 {hiddenSelectedItems.length} 项不在当前筛选
+            <small>点此仅保留可见项</small>
+          </button>
+        )}
         <div className="cleanup-levels">
           <button
             type="button"
@@ -1884,6 +1912,35 @@ export default function Home() {
                 </div>
               ))}
             </div>
+
+            {plan?.resources.some((item) => item.tasks?.length) && (
+              <details className="selected-resource-tasks">
+                <summary>查看 qB 任务明细</summary>
+                {plan.resources.map((item) =>
+                  item.tasks?.length ? (
+                    <div key={item.id} className="selected-resource-task-group">
+                      <strong>{item.title}</strong>
+                      {item.tasks.map((task) => (
+                        <div
+                          className="selected-resource-task"
+                          key={`${item.id}-${task.name}-${task.site}-${task.scope}`}
+                        >
+                          <span>{task.name || "未命名任务"}</span>
+                          <small>
+                            {[task.site, task.scope]
+                              .filter(Boolean)
+                              .join(" · ")}
+                            {task.progress < 1
+                              ? ` · ${Math.round(task.progress * 100)}%`
+                              : " · 已完成"}
+                          </small>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null,
+                )}
+              </details>
+            )}
 
             <section className="plan-result" aria-live="polite">
               {planLoading && <p className="plan-loading">正在复核实时关系…</p>}
