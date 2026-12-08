@@ -211,6 +211,38 @@ class CollectorHelperTests(unittest.TestCase):
             self.assertTrue(verified)
             self.assertEqual(index[inode], {str(video)})
 
+    def test_missing_required_discovery_root_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            missing = Path(temporary) / "unmounted" / "Movies"
+            previous_allowed = helpers["ALLOWED_ROOTS"]
+            previous_roots = helpers["HARDLINK_DISCOVERY_ROOTS"]
+            helpers["ALLOWED_ROOTS"] = (str(missing),)
+            helpers["HARDLINK_DISCOVERY_ROOTS"] = (str(missing),)
+            try:
+                index, verified = helpers["hardlink_path_index"]()
+            finally:
+                helpers["ALLOWED_ROOTS"] = previous_allowed
+                helpers["HARDLINK_DISCOVERY_ROOTS"] = previous_roots
+
+            self.assertFalse(verified)
+            self.assertEqual(index, {})
+
+    def test_missing_optional_discovery_root_is_tolerated(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            missing = Path(temporary) / "optional-quarantine"
+            previous_allowed = helpers["ALLOWED_ROOTS"]
+            previous_roots = helpers["HARDLINK_DISCOVERY_ROOTS"]
+            helpers["ALLOWED_ROOTS"] = ()
+            helpers["HARDLINK_DISCOVERY_ROOTS"] = (str(missing),)
+            try:
+                index, verified = helpers["hardlink_path_index"]()
+            finally:
+                helpers["ALLOWED_ROOTS"] = previous_allowed
+                helpers["HARDLINK_DISCOVERY_ROOTS"] = previous_roots
+
+            self.assertTrue(verified)
+            self.assertEqual(index, {})
+
     def test_hardlink_accounting_does_not_count_symlink_as_link(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

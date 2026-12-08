@@ -114,6 +114,47 @@ class ConfigurationTests(unittest.TestCase):
             self.assertIn(str(media_movies.resolve()), result["config"]["allowed_roots"])
             self.assertIn(str(media_tv.resolve()), result["config"]["allowed_roots"])
 
+    def test_discovery_adds_new_common_library_to_existing_roots(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            volume = root / "volume"
+            media_movies = volume / "media/Movies"
+            media_other = volume / "media/Other"
+            completed = volume / "downloads/completed"
+            for directory in (
+                media_movies,
+                media_other,
+                completed,
+                volume / ".storage-cleanup-quarantine",
+            ):
+                directory.mkdir(parents=True)
+
+            def fake_mountpoint(path):
+                path = Path(path)
+                return volume if path == volume or volume in path.parents else root
+
+            discovery_current = default_config()
+            discovery_current.update(
+                {
+                    "jellyfin_db": str(root / "missing-jellyfin.db"),
+                    "moviepilot_db": str(root / "missing-moviepilot.db"),
+                    "qb_backup": str(root / "missing-qb-backup"),
+                    "qb_url": "http://127.0.0.1:9",
+                    "allowed_roots": [str(media_movies.resolve())],
+                }
+            )
+            with patch("scripts.discovery._DISCOVERY_ROOTS", (root,)), patch(
+                "scripts.discovery._DISCOVERY_STORAGE_BASES", (volume,)
+            ), patch("scripts.discovery._DIRECT_DISCOVERY_CANDIDATES", {}), patch(
+                "scripts.discovery._probe_qb_url", return_value=True
+            ), patch("scripts.discovery._mountpoint", side_effect=fake_mountpoint):
+                result = discover_config(discovery_current, project_root=root / "app")
+
+            roots = result["config"]["allowed_roots"]
+            self.assertIn(str(media_movies.resolve()), roots)
+            self.assertIn(str(media_other.resolve()), roots)
+            self.assertIn(str(completed.resolve()), roots)
+
     def test_discovery_fails_closed_on_ambiguous_databases(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

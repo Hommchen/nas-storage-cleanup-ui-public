@@ -374,6 +374,9 @@ def hardlink_path_index():
     paths_by_inode = defaultdict(set)
     verified = True
     seen_roots = set()
+    required_roots = {
+        str(physical_media_path(value)) for value in ALLOWED_ROOTS
+    }
     for root_value in HARDLINK_DISCOVERY_ROOTS:
         # Resolve mergerfs aliases to their real backing path before walking.
         # The mergefs view reports synthetic inodes, which never match the
@@ -383,6 +386,12 @@ def hardlink_path_index():
             continue
         seen_roots.add(str(root))
         if not root.exists():
+            # Optional discovery roots may be absent by design.  A missing
+            # cleanup boundary is different: treating it as "no links" would
+            # fail open and could delete a file whose other hard links live
+            # on an unmounted or renamed volume.
+            if str(root) in required_roots:
+                verified = False
             continue
         if root.is_symlink() or not root.is_dir():
             verified = False
