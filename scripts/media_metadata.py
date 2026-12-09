@@ -21,7 +21,11 @@ PUBLIC_HASH_RE = re.compile(
 
 CACHE_VERSION = 1
 RESULT_SENTINEL = "__PINAS_MEDIA_NAMES__"
-RETRY_AFTER = timedelta(hours=6)
+# qB-only release labels are often opaque codes that TMDB/Douban will never
+# resolve.  Retrying those misses every six hours added a slow metadata pass
+# to an otherwise quick snapshot refresh.  Keep the negative cache for a week;
+# an explicit ``--metadata-retry-unresolved`` maintenance run still bypasses it.
+RETRY_AFTER = timedelta(days=7)
 YEAR_RE = re.compile(r"(?<!\d)((?:19|20)\d{2})(?!\d)")
 MANUAL_IDENTITY_RE = re.compile(
     r"^(movie|tv):manual:[a-z0-9][a-z0-9-]{1,79}$"
