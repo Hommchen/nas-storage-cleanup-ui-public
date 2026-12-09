@@ -2980,6 +2980,10 @@ def main() -> int:
         ],
         cache=metadata_cache,
         limit=max(0, min(args.metadata_resolve_limit, 256)),
+        # A typical qB-only tail is smaller than a dozen labels.  Resolve the
+        # whole batch in one wave instead of paying a second network round
+        # trip for the ninth item; the resolver caps this at twelve.
+        workers=12,
         retry_unresolved=args.metadata_retry_unresolved,
     )
     metadata_cache, metadata_manual_overrides = apply_metadata_overrides(

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import unittest
@@ -1302,6 +1302,47 @@ class MediaMetadataTests(unittest.TestCase):
         got = prune_metadata_cache([item], cache)
 
         self.assertEqual(set(got["entries"]), {current_key})
+
+    def test_recent_unresolved_metadata_is_not_requeried(self):
+        item = raw_resource(
+            resource_id="res_opaque",
+            title="SSIS-984",
+            english="SSIS-984",
+            edition="电影 · 未入库",
+            media_type="电影",
+            private=private_record(
+                identity="qb:opaque",
+                task_hash="d" * 40,
+                path="/allowed/opaque.mkv",
+                inode=84,
+            ),
+        )
+        key = metadata_cache_key(item)
+        checked_at = (
+            datetime.now(timezone.utc) - timedelta(hours=10)
+        ).isoformat(timespec="seconds")
+        cache = {
+            "version": 1,
+            "entries": {
+                key: {
+                    "query": _metadata_query(item),
+                    "kind": "movie",
+                    "status": "unresolved",
+                    "checkedAt": checked_at,
+                }
+            },
+        }
+
+        with patch("scripts.media_metadata.subprocess.run") as run:
+            got, available = resolve_media_names(
+                host=None,
+                resources=[item],
+                cache=cache,
+            )
+
+        self.assertTrue(available)
+        run.assert_not_called()
+        self.assertEqual(got["entries"][key]["status"], "unresolved")
 
     def test_missing_hr_is_attached_to_exact_library_identity_and_locked(self):
         resource = raw_resource(
